@@ -16,3 +16,4 @@ export const getCita = (id) => pedir(`/api/citas?id=${encodeURIComponent(id)}`);
 export const crearCita = (data) => post("/api/citas", data);
 export const getRecurso = (nombre) => pedir(`/api/citas?recurso=${nombre}`); // clientes | barberos | servicios
 export const preguntarIA = (prompt) => post("/api/gemini", { prompt });
+export const getEstado = () => pedir("/api/estado"); // estado en vivo de Sheets, Gemini y Vercel
