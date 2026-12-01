@@ -10,7 +10,7 @@ function normalizarClave(raw = "") {
   return k.replace(/\\n/g, "\n");
 }
 
-function sheetsClient() {
+export function sheetsClient() {
   const faltan = ["GOOGLE_SHEET_ID", "GOOGLE_SERVICE_ACCOUNT_EMAIL", "GOOGLE_PRIVATE_KEY"].filter(
     (v) => !process.env[v]
   );
@@ -41,7 +41,7 @@ async function nombreReal(nombre) {
   return real;
 }
 
-async function leerHoja(nombre) {
+export async function leerHoja(nombre) {
   const real = await nombreReal(nombre);
   const res = await sheetsClient().spreadsheets.values.get({
     spreadsheetId: process.env.GOOGLE_SHEET_ID,
