@@ -24,3 +24,5 @@ tr.nueva td { background: #2b2410; }
 .estado.bien { border-top-color: #3fae5a; }
 .estado.mal { border-top-color: #d9534f; }
 .estado p { margin: .2rem 0; }
+.boton { display: inline-block; padding: .6rem 1rem; border-radius: 6px; font-weight: 600; text-decoration: none; margin-top: .8rem; }
+main a.boton.whatsapp { background: #25d366; color: #0b2e17; }

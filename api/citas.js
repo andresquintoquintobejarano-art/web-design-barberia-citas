@@ -90,6 +90,7 @@ async function citasConNombres() {
   return citas.map((c) => ({
     ...c,
     cliente: nombre(clientes, c.cliente_id),
+    telefono: clientes.find((x) => x.id === c.cliente_id)?.telefono?.trim() ?? "",
     barbero: nombre(barberos, c.barbero_id),
     servicio: nombre(servicios, c.servicio_id),
   }));

@@ -163,7 +163,7 @@ Ver [`docs/GIT_FLOW.md`](docs/GIT_FLOW.md): ramas `feature/*`, Pull Requests obl
 | Herramienta | Qué se ve funcionando | Dónde está en el código |
 |---|---|---|
 | **Google Sheets API** | En el Dashboard, **Nueva cita** escribe una fila en la hoja `Citas` y la tabla se actualiza; los clientes, barberos y servicios del formulario también se leen de la hoja | `api/citas.js` (GET y POST) |
-| **Gemini API** | En el detalle de una cita, **Generar recordatorio con IA** escribe el mensaje con los datos reales de la cita. Si un modelo está saturado, prueba el siguiente (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`) y muestra cuál respondió | `api/gemini.js` |
+| **Gemini API** | En el detalle de una cita, **Generar recordatorio con IA** escribe el mensaje con los datos reales de la cita. Si un modelo está saturado, prueba el siguiente (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-flash-lite-latest`) y muestra cuál respondió. Con **Enviar por WhatsApp** el mensaje se abre listo para el teléfono del cliente (columna `telefono` de la hoja Clientes) | `api/gemini.js` |
 | **Vercel + GitHub Actions** | Cada Pull Request pasa por el build de GitHub Actions y Vercel lo publica. En **Configuración** se ve el entorno, la rama y el commit que Vercel tiene publicado | `.github/workflows/ci.yml`, `api/estado.js` |
 
 `GET /api/estado` revisa las 3 integraciones sin gastar el límite de generación de Gemini: lee las 4 hojas, comprueba la clave de Gemini con la información del modelo y muestra los datos del despliegue de Vercel.
