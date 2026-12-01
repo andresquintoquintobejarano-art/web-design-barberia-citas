@@ -26,33 +26,59 @@ export function sheetsClient() {
 
 // Busca el nombre real de la pestaña ignorando mayúsculas, tildes y espacios sobrantes.
 const limpio = (t = "") => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").toLowerCase();
+// Google Sheets permite 60 lecturas por minuto. Para no pasarse:
+// los nombres de las pestañas se piden una sola vez y las 4 hojas se leen juntas
+// en UNA petición (batchGet), guardada 15 segundos en memoria.
+const HOJAS = ["Clientes", "Barberos", "Servicios", "Citas"];
+const DURACION_CACHE = 15000;
 let pestanas = null;
+let cache = { hora: 0, promesa: null };
 
 async function nombreReal(nombre) {
   if (!pestanas) {
-    const meta = await sheetsClient().spreadsheets.get({
-      spreadsheetId: process.env.GOOGLE_SHEET_ID,
-      fields: "sheets.properties.title",
-    });
-    pestanas = meta.data.sheets.map((s) => s.properties.title);
+    pestanas = sheetsClient()
+      .spreadsheets.get({ spreadsheetId: process.env.GOOGLE_SHEET_ID, fields: "sheets.properties.title" })
+      .then((meta) => meta.data.sheets.map((s) => s.properties.title))
+      .catch((e) => { pestanas = null; throw e; });
   }
-  const real = pestanas.find((t) => limpio(t) === limpio(nombre));
-  if (!real) throw new Error(`No existe la pestaña "${nombre}". Pestañas encontradas: ${pestanas.join(", ")}`);
+  const lista = await pestanas;
+  const real = lista.find((t) => limpio(t) === limpio(nombre));
+  if (!real) throw new Error(`No existe la pestaña "${nombre}". Pestañas encontradas: ${lista.join(", ")}`);
   return real;
 }
 
-export async function leerHoja(nombre) {
-  const real = await nombreReal(nombre);
-  const res = await sheetsClient().spreadsheets.values.get({
-    spreadsheetId: process.env.GOOGLE_SHEET_ID,
-    range: `'${real.replace(/'/g, "''")}'!A1:Z`,
-  });
-  const [head = [], ...rows] = res.data.values || [];
+function aFilas(values = []) {
+  const [head = [], ...rows] = values;
   // Limpia los encabezados: minúsculas, sin tildes, espacios ni caracteres invisibles.
   const cols = head.map((h) =>
-    String(h).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "")
+    String(h).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9_]/g, "")
   );
   return rows.map((r) => Object.fromEntries(cols.map((h, i) => [h, r[i] ?? ""])));
+}
+
+async function leerTodo() {
+  if (cache.promesa && Date.now() - cache.hora < DURACION_CACHE) return cache.promesa;
+  const promesa = (async () => {
+    const reales = await Promise.all(HOJAS.map(nombreReal));
+    const res = await sheetsClient().spreadsheets.values.batchGet({
+      spreadsheetId: process.env.GOOGLE_SHEET_ID,
+      ranges: reales.map((r) => `'${r.replace(/'/g, "''")}'!A1:Z`),
+    });
+    return Object.fromEntries(HOJAS.map((h, i) => [h, aFilas(res.data.valueRanges[i]?.values)]));
+  })();
+  cache = { hora: Date.now(), promesa };
+  promesa.catch(() => { if (cache.promesa === promesa) olvidarCache(); });
+  return promesa;
+}
+
+export function olvidarCache() {
+  cache = { hora: 0, promesa: null };
+}
+
+export async function leerHoja(nombre) {
+  const datos = await leerTodo();
+  const clave = HOJAS.find((h) => limpio(h) === limpio(nombre));
+  return datos[clave] ?? [];
 }
 
 // Une cada cita con los nombres de cliente, barbero y servicio.
@@ -94,6 +120,8 @@ export default async function handler(req, res) {
         valueInputOption: "USER_ENTERED",
         requestBody: { values: [[id, cliente_id, barbero_id, servicio_id, fecha, hora, "pendiente"]] },
       });
+      olvidarCache(); // la próxima lectura ya trae la cita nueva
+      res.setHeader("Cache-Control", "no-store");
       return res.status(201).json({ id });
     }
 
